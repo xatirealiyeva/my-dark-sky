@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ weather.city }} Weather – My Dark Sky</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+<canvas id="stars-canvas"></canvas>
+
+<div class="page">
+
+  <!-- NAV -->
+  <nav>
+    <a href="/" class="nav-logo">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+      </svg>
+      My <span>Dark Sky</span>
+    </a>
+    <form action="/weather" method="GET" style="display:flex;gap:6px;">
+      <input
+        class="search-input"
+        name="city"
+        placeholder="Search city…"
+        value="{{ city }}"
+        style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:99px;padding:7px 16px;font-size:0.85rem;width:200px;"
+        autocomplete="off"
+      />
+      <button class="btn-search" style="padding:7px 18px;font-size:0.82rem;">Go</button>
+    </form>
+  </nav>
+
+  <!-- WEATHER PAGE -->
+  <main class="weather-page container">
+
+    <!-- HEADER -->
+    <div class="weather-header animate-in" style="animation-delay:0.05s">
+      <div class="location-info">
+        <h1>{{ weather.city }}, {{ weather.country }}</h1>
+        <p>{{ weather.timestamp }}</p>
+        {% if from_cache %}
+        <span class="cache-badge">⚡ Served from cache</span>
+        {% endif %}
+      </div>
+      <a href="/" class="btn-location">← Back</a>
+    </div>
+
+    <!-- MAIN TEMP + STATS -->
+    <div class="card animate-in" style="animation-delay:0.1s">
+      <div class="temp-card">
+
+        <!-- Left: temp -->
+        <div>
+          <div class="temp-main">
+            <img
+              class="weather-icon-lg"
+              src="https://openweathermap.org/img/wn/{{ weather.icon }}@2x.png"
+              alt="{{ weather.description }}"
+            />
+            <div>
+              <div class="temp-display">{{ weather.temp }}<span class="temp-unit">°F</span></div>
+              <div class="temp-desc">{{ weather.description }}</div>
+              <div class="temp-range">
+                Feels like <strong>{{ weather.feels_like }}°</strong> &nbsp;·&nbsp;
+                Low <strong>{{ weather.temp_min }}°</strong> &nbsp;·&nbsp;
+                High <strong>{{ weather.temp_max }}°</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: stats -->
+        <div class="stats-grid">
+          <div class="stat-item">
+            <div class="stat-label">Wind</div>
+            <div class="stat-value">{{ weather.wind_speed }}</div>
+            <div class="stat-sub">mph {{ weather.wind_dir }}</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">Humidity</div>
+            <div class="stat-value">{{ weather.humidity }}<span style="font-size:0.8rem">%</span></div>
+            <div class="stat-sub">&nbsp;</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">Visibility</div>
+            <div class="stat-value">{{ weather.visibility }}</div>
+            <div class="stat-sub">miles</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">Pressure</div>
+            <div class="stat-value">{{ weather.pressure }}</div>
+            <div class="stat-sub">mb</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">Sunrise</div>
+            <div class="stat-value" style="font-size:0.85rem;margin-top:2px;">{{ weather.sunrise }}</div>
+            <div class="stat-sub">&nbsp;</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">Sunset</div>
+            <div class="stat-value" style="font-size:0.85rem;margin-top:2px;">{{ weather.sunset }}</div>
+            <div class="stat-sub">&nbsp;</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- HOURLY -->
+    {% if weather.hourly %}
+    <div class="card animate-in" style="animation-delay:0.15s">
+      <div class="card-header">
+        <p class="section-title">Next 24 Hours</p>
+        <span class="pill">3-hour intervals</span>
+      </div>
+      <div class="hourly-strip">
+        {% for h in weather.hourly %}
+        <div class="hour-item {% if loop.first %}now{% endif %}">
+          <div class="hour-time">{% if loop.first %}Now{% else %}{{ h.time }}{% endif %}</div>
+          <img class="hour-icon" src="https://openweathermap.org/img/wn/{{ h.icon }}.png" alt="{{ h.desc }}" />
+          <div class="hour-temp">{{ h.temp }}°</div>
+          {% if h.precip > 0 %}<div class="hour-precip">{{ h.precip }}%</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- 7-DAY FORECAST -->
+    {% if weather.daily %}
+    <div class="card animate-in" style="animation-delay:0.2s">
+      <div class="card-header">
+        <p class="section-title">7-Day Forecast</p>
+      </div>
+
+      {# Temperature range for bar scaling #}
+      {% set all_hi = weather.daily | map(attribute='temp_hi') | list %}
+      {% set all_lo = weather.daily | map(attribute='temp_lo') | list %}
+      {% set range_min = all_lo | min %}
+      {% set range_max = all_hi | max %}
+      {% set range_span = range_max - range_min if range_max != range_min else 1 %}
+
+      {% for day in weather.daily %}
+      <div class="daily-row">
+        <img src="https://openweathermap.org/img/wn/{{ day.icon }}.png" alt="{{ day.desc }}" style="width:32px;height:32px;" />
+        <span class="day-name">{{ day.day }}</span>
+        <span class="day-desc">{{ day.desc }}</span>
+        <div class="day-temps">
+          <span class="temp-lo">{{ day.temp_lo }}°</span>
+          <div class="temp-bar-wrap">
+            <div class="temp-bar" style="
+              margin-left: {{ ((day.temp_lo - range_min) / range_span * 100) | round }}%;
+              width: {{ ((day.temp_hi - day.temp_lo) / range_span * 100) | round }}%;
+              min-width: 20px;
+            "></div>
+          </div>
+          <span class="temp-hi">{{ day.temp_hi }}°</span>
+        </div>
+        {% if day.precip > 0 %}
+        <span class="pill">💧 {{ day.precip }}%</span>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- TIME MACHINE -->
+    <div class="card time-machine-card animate-in" style="animation-delay:0.25s">
+      <p class="section-title">⏱ Time Machine</p>
+      <p class="text-2" style="font-size:0.85rem;margin-bottom:16px;font-weight:300;">
+        Explore the weather on a different date for <strong style="color:var(--text-1)">{{ weather.city }}</strong>.
+        Historical data requires an OpenWeather paid plan.
+      </p>
+
+      <form class="tm-form" action="/weather" method="GET">
+        <input type="hidden" name="city" value="{{ city }}" />
+        <input
+          class="tm-input"
+          type="date"
+          name="date"
+          value="{{ selected_date }}"
+          max="{{ today }}"
+        />
+        <button class="btn-tm" type="submit">Travel →</button>
+      </form>
+
+      {% if historical %}
+      <div class="historical-result {% if historical.error is defined %}error-result{% endif %}">
+        {% if historical.error is defined %}
+          <div>
+            <div class="hist-date">{{ historical.date }}</div>
+            <div style="font-size:0.9rem;">{{ historical.error }}</div>
+          </div>
+        {% else %}
+          <img src="https://openweathermap.org/img/wn/{{ historical.icon }}@2x.png" alt="{{ historical.description }}" style="width:64px;height:64px;" />
+          <div>
+            <div class="hist-date">{{ historical.date }}</div>
+            <div class="hist-temp">{{ historical.temp }}°F</div>
+            <div class="hist-detail">{{ historical.description }} · Feels like {{ historical.feels_like }}° · Humidity {{ historical.humidity }}% · Wind {{ historical.wind_speed }} mph</div>
+          </div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer>
+    <p>Powered by <a href="https://openweathermap.org" target="_blank" rel="noreferrer">OpenWeatherMap</a> &nbsp;·&nbsp; Inspired by <a href="#" rel="noreferrer">Dark Sky</a></p>
+  </footer>
+
+</div><!-- /page -->
+
+<!-- Geolocation + Stars -->
+<script>
+/* ── Stars ── */
+(function(){
+  const canvas = document.getElementById('stars-canvas');
+  const ctx = canvas.getContext('2d');
+  let W, H, stars = [];
+  function resize(){ W=canvas.width=window.innerWidth; H=canvas.height=window.innerHeight; }
+  function init(){
+    resize();
+    stars = Array.from({length:140}, ()=>({
+      x:Math.random()*W, y:Math.random()*H,
+      r:Math.random()*1.2+0.2, a:Math.random(),
+      s:Math.random()*0.3+0.1, d:Math.random()>0.5?1:-1
+    }));
+  }
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    stars.forEach(s=>{
+      s.a+=s.s*s.d*0.006; if(s.a>=1||s.a<=0) s.d*=-1;
+      ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(180,210,255,${s.a})`; ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  window.addEventListener('resize',init); init(); draw();
+})();
+
+/* ── Set today's date as max for time machine ── */
+document.addEventListener('DOMContentLoaded', function() {
+  const dateInput = document.querySelector('.tm-input[type="date"]');
+  if (dateInput) {
+    const today = new Date().toISOString().split('T')[0];
+    dateInput.setAttribute('max', today);
+  }
+});
+</script>
+
+</body>
+</html>

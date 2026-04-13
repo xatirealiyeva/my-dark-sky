@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Dark Sky – Weather Reimagined</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+<canvas id="stars-canvas"></canvas>
+
+<div class="page">
+
+  <!-- NAV -->
+  <nav>
+    <a href="/" class="nav-logo">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+      </svg>
+      My <span>Dark Sky</span>
+    </a>
+    <button onclick="detectLocation()" class="nav-pill">📍 Use My Location</button>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <p class="hero-eyebrow">Hyperlocal · Precise · Beautiful</p>
+
+    <h1 class="hero-title">
+      The weather,<br>
+      <em>reimagined.</em>
+    </h1>
+
+    <p class="hero-subtitle">
+      Down-to-the-minute forecasts, stunning visuals, and a time machine for the past and future.
+    </p>
+
+    <!-- SEARCH -->
+    <div class="search-wrap">
+      <form class="search-form" action="/weather" method="GET">
+        <input
+          class="search-input"
+          type="text"
+          name="city"
+          placeholder="Search any city…"
+          autocomplete="off"
+          autofocus
+          required
+        />
+        <button class="btn-search" type="submit">Search →</button>
+      </form>
+    </div>
+
+    <!-- ERROR MESSAGE -->
+    {% if error %}
+    <div class="error-box">{{ error }}</div>
+    {% endif %}
+
+    <!-- GEOLOCATION STATUS -->
+    <div id="geo-status" class="error-box" style="display:none;background:rgba(49,215,199,0.1);border-color:rgba(49,215,199,0.3);color:var(--accent);"></div>
+
+    <!-- QUICK LINKS -->
+    <div class="location-row">
+      <button onclick="detectLocation()" class="btn-location">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
+          <circle cx="12" cy="9" r="2.5"/>
+        </svg>
+        Detect My Location
+      </button>
+    </div>
+
+    <div class="quick-cities">
+      <span class="text-3" style="font-size:0.75rem; align-self:center;">Quick:</span>
+      {% for c in ["New York","London","Tokyo","Paris","Sydney","Dubai"] %}
+      <a href="/weather?city={{ c }}" class="city-chip">{{ c }}</a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <p>Powered by <a href="https://openweathermap.org" target="_blank" rel="noreferrer">OpenWeatherMap</a> &nbsp;·&nbsp; Inspired by <a href="#" rel="noreferrer">Dark Sky</a></p>
+  </footer>
+
+</div><!-- /page -->
+
+<script>
+/* ── Geolocation ── */
+function detectLocation() {
+  const status = document.getElementById('geo-status');
+  if (!navigator.geolocation) {
+    status.style.display = 'block';
+    status.textContent = '⚠ Geolocation is not supported by your browser.';
+    return;
+  }
+  status.style.display = 'block';
+  status.textContent = '📍 Detecting your location…';
+
+  navigator.geolocation.getCurrentPosition(
+    function(pos) {
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+      status.textContent = '✓ Location found! Loading weather…';
+      // Fetch city name then redirect
+      fetch(`/api/weather?lat=${lat}&lon=${lon}`)
+        .then(r => r.json())
+        .then(data => {
+          if (data.city) {
+            window.location.href = `/weather?city=${encodeURIComponent(data.city)}`;
+          } else {
+            status.textContent = '⚠ Could not find weather for your location.';
+          }
+        })
+        .catch(() => {
+          status.textContent = '⚠ Could not load weather. Try searching manually.';
+        });
+    },
+    function(err) {
+      status.style.background = 'rgba(255,95,109,0.1)';
+      status.style.borderColor = 'rgba(255,95,109,0.3)';
+      status.style.color = '#ff8a93';
+      if (err.code === err.PERMISSION_DENIED) {
+        status.textContent = '⚠ Location access denied. Please search for a city instead.';
+      } else {
+        status.textContent = '⚠ Could not detect location. Please search manually.';
+      }
+    }
+  );
+}
+
+/* Auto-trigger geolocation if redirected from /weather/current-location */
+{% if use_geolocation %}
+window.addEventListener('DOMContentLoaded', detectLocation);
+{% endif %}
+
+/* ── Stars ── */
+(function(){
+  const canvas = document.getElementById('stars-canvas');
+  const ctx = canvas.getContext('2d');
+  let W, H, stars = [];
+  function resize(){ W=canvas.width=window.innerWidth; H=canvas.height=window.innerHeight; }
+  function init(){
+    resize();
+    stars = Array.from({length:180}, ()=>({
+      x:Math.random()*W, y:Math.random()*H,
+      r:Math.random()*1.4+0.2, a:Math.random(),
+      s:Math.random()*0.3+0.1, d:Math.random()>0.5?1:-1
+    }));
+  }
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    stars.forEach(s=>{
+      s.a+=s.s*s.d*0.008; if(s.a>=1||s.a<=0) s.d*=-1;
+      ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(180,210,255,${s.a})`; ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  window.addEventListener('resize',init); init(); draw();
+})();
+</script>
+
+</body>
+</html>

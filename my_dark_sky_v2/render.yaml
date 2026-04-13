@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: my-dark-sky
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    envVars:
+      - key: OPENWEATHER_API_KEY
+        sync: false   # Set this manually in the Render dashboard
